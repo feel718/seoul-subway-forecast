@@ -1,0 +1,14 @@
+pandas>=2.2
+pyarrow
+numpy
+scikit-learn
+lightgbm>=4.6
+shap
+holidays
+statsmodels
+matplotlib
+requests
+nbformat
+nbconvert
+ipykernel
+weasyprint

@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>서울 지하철, 역마다 내일 몇 명이 탈까</title>
+<meta name="claude:search" content="서울 지하철 역별 하루 승차를 LightGBM으로 7일 앞까지 예측하고, 코로나 전 데이터로 만든 모델로 역별 회복률을 계산한 데이터 분석 포트폴리오 페이지. 결론, 수치 카드, 가설 표, 10년 추이, 시간대 비교, 역 유형 지도, 모델 오차, 날 종류별 오차, SHAP, 비 효과, 회복률 지도, 요금 인상 비교 순서.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#121417);--ink:light-dark(#191919,#ececec);--mut:light-dark(#5f5f5f,#a9a9a9);--line:light-dark(#e3e3e3,#2c3036);--card:light-dark(#f7f8fa,#1b1e23);--blue:#257de0;--org:#f47230;--grn:#00a884;--ok:light-dark(#0a7d24,#5bd07a);--warn:light-dark(#b26b00,#f0b65a);--bad:light-dark(#c62828,#ff7b7b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 "Noto Sans KR","NanumBarunGothic",system-ui,sans-serif;overflow-x:clip}
+.pf{max-width:980px;margin:0 auto;padding:clamp(24px,4vw,56px) max(4vw,16px)}
+.kicker{font-size:13px;color:var(--mut)}
+h1{font-size:clamp(30px,4.4vw,44px);line-height:1.15;margin:6px 0 12px;text-wrap:balance;font-weight:700}
+.lede{font-size:18px;margin:0 0 12px}
+.meta{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:13px;color:var(--mut)}.meta b{color:var(--ink);font-weight:500}
+.note{font-size:13px;color:var(--mut);border-left:3px solid var(--line);padding-left:10px;margin:14px 0 0}
+h2{font-size:22px;margin:44px 0 10px;padding-bottom:6px;border-bottom:2px solid var(--blue);line-height:1.3}
+h3{font-size:17px;margin:0 0 4px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:16px 18px}
+.summary{margin-top:22px;border-left:4px solid var(--blue)}.summary h2{border:0;margin:0 0 6px;padding:0}
+.summary ol{margin:0;padding-left:1.3em}.summary li{margin:6px 0}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:12px}
+.kpis .card{padding:12px 14px}.kl{font-size:13px;color:var(--mut)}.kv{font-size:clamp(24px,3vw,30px);font-weight:700;line-height:1.2;margin:2px 0;white-space:nowrap}.ks{font-size:13px;color:var(--mut)}
+.kv.b{color:var(--blue)}.kv.o{color:var(--org)}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:8px 9px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:13px;color:var(--mut);font-weight:500;background:var(--card)}
+td.k{white-space:nowrap;font-weight:500}td.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.badge{display:inline-block;padding:1px 8px;border-radius:99px;font-size:13px;white-space:nowrap;border:1px solid currentColor}
+.ok{color:var(--ok)}.warn{color:var(--warn)}.bad{color:var(--bad)}
+figure{margin:18px 0 0}figure img{width:100%;display:block;border-radius:6px;background:#fff}
+figcaption{font-size:15px;margin-top:8px}figcaption b{font-weight:700}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.scroll{overflow-x:auto}
+pre{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:12px;font-size:13px;overflow-x:auto}
+.foot{margin-top:40px;font-size:13px;color:var(--mut);border-top:1px solid var(--line);padding-top:12px}
+@media(max-width:720px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.two{grid-template-columns:1fr}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:6.5em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:6em;margin-inline-start:-6.5em;color:var(--mut);white-space:normal}.stack td:empty{display:none}}
+@media print{h2{break-after:avoid}.card,figure,tr{break-inside:avoid}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<div class="pf">
+<header>
+  <div class="kicker">데이터 분석 포트폴리오 · 개인 프로젝트 · 2026년 12월</div>
+  <h1>서울 지하철, 역마다 내일 몇 명이 탈까</h1>
+  <p class="lede">서울 지하철 511개 역의 하루 승차 인원을 7일 앞까지 예측하는 모델을 만들고, 같은 방법으로 "코로나 전 그대로였다면 지금 몇 명이 탔을까"를 계산해 역별로 얼마나 돌아왔는지 봤습니다.</p>
+  <div class="meta">
+    <span><b>데이터</b> 서울시 지하철 역별 일별 승하차(OA-12914), 시간대별 승하차(OA-12252), 역사마스터(OA-21232), 기상청 ASOS</span>
+    <span><b>기간</b> 2015-01 ~ 2026-11 (약 257만 행)</span>
+    <span><b>모델</b> LightGBM, K-평균, SHAP</span>
+    <span><b>도구</b> Python (pandas, LightGBM, scikit-learn, SHAP, matplotlib)</span>
+  </div>
+</header>
+
+<div class="card summary">
+  <h2>먼저 결론</h2>
+  <ol>
+    <li><b>7일 앞 역별 승차를 평균 490명(WAPE 3.5%) 오차로 맞혔습니다.</b> 흔히 쓰는 '지난주 같은 요일'(1,290명)보다 오차가 62% 적습니다. 차이는 공휴일 다음 주, 연휴, 명절에서 크게 벌어집니다.</li>
+    <li><b>2025년 승차는 '코로나 전 그대로였다면'의 95% 수준이고, 덜 돌아온 건 출근이 아니라 저녁과 동네였습니다.</b> 업무지구형 역은 102%로 2019년을 넘었고, 주거형(91%)과 번화가·여가형(93%)이 낮습니다. 22시 이후 승차는 2019년의 77%, 17시대는 105%입니다.</li>
+    <li><b>요금 인상(2023·2025)과 기후동행카드 전후로 평일 승차가 줄었다는 흔적은 안 보였습니다.</b> 세 사건 모두 아무 일 없던 날짜로 같은 계산을 했을 때의 흔들림(±1%) 수준입니다.</li>
+  </ol>
+</div>
+
+<div class="kpis">
+  <div class="card"><div class="kl">7일 앞 예측 오차 (2026 시험)</div><div class="kv b">490명</div><div class="ks">'지난주 같은 요일' 1,290명</div></div>
+  <div class="card"><div class="kl">기준선 대비 개선</div><div class="kv b">−62%</div><div class="ks">날씨가 보탠 몫 −9%</div></div>
+  <div class="card"><div class="kl">2025 회복률 (모델 기준)</div><div class="kv">95.2%</div><div class="ks">2026년 1~11월 97.5%</div></div>
+  <div class="card"><div class="kl">22시 이후 승차</div><div class="kv o">77%</div><div class="ks">2019년 대비, 2025년</div></div>
+</div>
+
+<figure><img src="../figures/fig6_example.png" alt="2026년 추석 연휴 앞뒤 강남, 잠실, 노원 역의 실제 승차와 두 예측"><figcaption><b>2026년 추석 연휴 앞뒤 세 역. '지난주 같은 요일'(회색 점선)은 연휴를 한 주 늦게 따라가고, LightGBM(파랑)은 연휴 당일과 그다음 주를 거의 맞힙니다.</b></figcaption></figure>
+
+<section>
+  <h2>1. 왜 이 주제였나</h2>
+  <p>서울 지하철 승객이 코로나 전의 90% 언저리에서 몇 년째 안 올라온다는 기사를 자주 봤습니다. 그사이 기본요금은 두 번 올랐고(2023년 10월 1,250→1,400원, 2025년 6월 1,400→1,550원) 기후동행카드도 나왔습니다. "전체가 덜 돌아왔다"는 말은 많은데 어느 역이 덜 돌아왔고 어느 역은 오히려 늘었는지는 잘 안 보여서, 역 단위로 내려가 보기로 했습니다.</p>
+  <p>예측 모델은 두 군데에 썼습니다. 하나는 운영용으로 역별 하루 승차를 7일 앞까지 맞히는 모델이고, 다른 하나는 2017~2019년 자료로만 학습해 요즘 날짜에 "코로나 전 그대로였다면"의 숫자를 내는 비교 기준용 모델입니다.</p>
+  <figure><img src="../figures/fig1_trend.png" alt="2017년부터 2026년까지 같은 472개 역의 월별 평일, 주말 하루 평균 승차"><figcaption>같은 472개 역만 더한 월별 하루 평균. 평일은 2026년에 2019년 수준 가까이 왔고, 주말·공휴일은 조금 더 아래에 있습니다.</figcaption></figure>
+</section>
+
+<section>
+  <h2>2. 가설과 결과</h2>
+  <div class="scroll"><table class="stack">
+    <thead><tr><th>#</th><th>가설</th><th>결과</th><th>근거</th></tr></thead>
+    <tbody>
+      <tr><td class="k">H1</td><td>LightGBM이 '지난주 같은 요일'보다 오차를 20% 이상 줄인다</td><td><span class="badge ok">채택</span></td><td>MAE 1,290 → 490 (−62%), 규칙 기반 보정(1,012)보다도 −52%</td></tr>
+      <tr><td class="k">H2</td><td>비 오는 날 감소 폭은 역 유형마다 다르고 여가형이 크다</td><td><span class="badge bad">기각</span></td><td>유형 차이 1~2%p. 대신 쉬는 날 감소가 평일의 2배 가까이</td></tr>
+      <tr><td class="k">H3</td><td>회복률은 90% 안팎이고 오피스 밀집 역이 낮다</td><td><span class="badge warn">반만 채택</span></td><td>전체 95%, 하지만 업무지구형이 102%로 가장 높고 주거형 91%가 가장 낮음</td></tr>
+      <tr><td class="k">H4</td><td>2025년 요금 인상 뒤 평일 승차가 2% 이상 줄지 않았다</td><td><span class="badge ok">채택</span></td><td>작년 대비 앞뒤 8주 변화 +1.2%, 가짜 기준일 범위 −0.8~+1.1%</td></tr>
+      <tr><td class="k">H5</td><td>심야(22시 이후) 승차가 가장 덜 회복됐다</td><td><span class="badge ok">채택</span></td><td>22시 79%, 23시 74%, 0시 74% (2025/2019)</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section>
+  <h2>3. 무엇이 안 돌아왔나: 시간대와 역 유형</h2>
+  <figure><img src="../figures/fig2_hourly.png" alt="2019년과 2025년 시간대별 연간 승차와 그 비율"><figcaption><b>밤이 제일 덜 돌아왔습니다.</b> 22시 이후는 70%대. 17시대는 2019년보다 많고 18~19시대가 줄어, 퇴근이 한 시간쯤 당겨진 걸로 보입니다.</figcaption></figure>
+  <p>역마다 사정이 너무 달라서 먼저 묶었습니다. 2025년 시간대별 승차·하차 비중 48개와 '쉬는 날 / 평일' 승차 비율로 K-평균을 돌렸고, k=4~6 중 5부터는 같은 역을 둘로 쪼개기만 해서 4로 정했습니다. 이름은 그룹 평균을 보고 붙였습니다.</p>
+  <figure><img src="../figures/fig3_types.png" alt="역 유형 네 개의 시간대별 승차 비중과 서울 안 역 지도"><figcaption>업무지구형(72개, 강남·선릉·가산디지털단지·여의도)은 저녁에 타고, 주거형(233개, 신림·연신내·수유)은 아침에 탑니다. 번화가·여가형(60개, 잠실·홍대입구·고속터미널)은 쉬는 날이 평일보다 많습니다.</figcaption></figure>
+</section>
+
+<section>
+  <h2>4. 7일 앞 예측 모델</h2>
+  <p>날짜 d의 승차를 맞히는 데 쓸 수 있는 과거 승차는 d-7일까지로 제한했습니다. 그래서 오늘 기준 다음 7일 중 어느 날이든 같은 모델로 예측할 수 있습니다. 학습 2023~2024, 검증 2025, 시험 2026년 1~11월로 잘랐습니다.</p>
+  <p>처음엔 승차 인원을 그대로 맞히게 했더니 하루 10만 명 역과 수백 명 역이 섞여 학습이 큰 역에 끌려갔습니다. 그래서 목표를 <b>log(실제 / 기준값)</b>으로 바꿨습니다. 기준값은 "쉬는 날이면 최근 쉬는 날 평균, 평일이면 최근 4주 같은 요일 평일 평균"이라는 사람이 짤 법한 규칙이고, 모델은 여기서 몇 % 벗어날지만 배웁니다. 입력은 역, 요일·공휴일·연휴 길이·연휴 앞뒤·명절, 1·2·3·4주 전과 1년 전 승차, 그리고 날씨입니다. 날씨는 관측값이라 "예보가 정확했다면"을 가정한 것이고, 날씨를 뺀 모델도 같이 돌렸습니다.</p>
+  <figure><img src="../figures/fig4_metrics.png" alt="시험 기간 다섯 가지 방법의 평균 절대오차 막대"><figcaption><b>규칙으로 공휴일을 따로 처리하면 오차가 1,290에서 1,012로 줄고, LightGBM은 거기서 다시 절반을 줄입니다.</b> 날씨를 넣으면 537 → 490.</figcaption></figure>
+  <figure><img src="../figures/fig5_daykind.png" alt="날 종류별 세 방법의 WAPE"><figcaption>평범한 평일은 누구나 잘 맞힙니다. '지난주 같은 요일'은 지난주가 공휴일이면 이번 주를 반토막으로 예측해 47%를 틀리고, 설·추석엔 127%까지 틀립니다. LightGBM은 명절에도 17%입니다. 주말엔 규칙이 오히려 더 못한데, 토·일·공휴일을 한데 섞어 평균을 낸 탓입니다.</figcaption></figure>
+  <figure><img src="../figures/fig7_shap.png" alt="LightGBM SHAP 중요도 상위 15개"><figcaption>모델이 가장 많이 본 건 1년 전 같은 날과 지난주 같은 날, 그다음이 공휴일과 연중 날짜입니다. 날씨는 습도·최고기온·강수량이 10위 안팎입니다.</figcaption></figure>
+</section>
+
+<section>
+  <h2>5. 비 오는 날</h2>
+  <p>날씨를 뺀 모델의 예측을 "날씨가 평범했다면"의 값으로 두고, 실제가 그보다 몇 % 낮은지를 강수량 구간·유형별로 봤습니다(2025-01 ~ 2026-11).</p>
+  <figure><img src="../figures/fig8_rain.png" alt="평일과 주말에 강수량 구간별, 역 유형별 승차 변화"><figcaption><b>유형보다 요일이 갈랐습니다.</b> 20mm 넘게 오면 평일엔 유형 상관없이 7~8%, 쉬는 날엔 12~15% 줄어듭니다. 5~20mm에선 평일 1~3%, 쉬는 날 8~10%. 쉬는 날 외출은 비 소식 하나로 취소되지만 출근은 그렇지 않습니다.</figcaption></figure>
+</section>
+
+<section>
+  <h2>6. 코로나 전 그대로였다면: 역별 회복률</h2>
+  <p>2017~2019년 자료로만 모델을 하나 더 만들었습니다(역·요일·공휴일·연중 날짜·날씨, 과거 승차는 안 넣음). 2019년을 떼어 놓고 검증했을 때 1년 합계가 실제와 1% 안쪽으로 맞아서 비교 기준으로 썼습니다. 그사이 노선이 새로 붙은 역은 뺐습니다(469개 역).</p>
+  <figure><img src="../figures/fig9_recovery.png" alt="큰 역 중 회복률 상위와 하위 10곳 막대, 서울 안 역별 회복률 지도"><figcaption><b>2025년 회복률은 95.2%. 업무지구형 102%, 생활권 중심형 96%, 번화가·여가형 93%, 주거형 91%.</b> 예외는 강남(77%)으로, 퇴근 뒤 저녁 약속으로 타는 비중이 큰 역이라 저녁·심야 감소를 그대로 맞은 걸로 봅니다. 성수(184%)는 공장 동네가 놀러 가는 동네가 된, 모델이 알 수 없는 변화입니다.</figcaption></figure>
+  <p>처음 예상은 "재택 때문에 오피스 역이 덜 돌아왔을 것"이었는데 반대였습니다. 출근은 돌아왔고, 동네에서 타는 사람과 저녁에 놀러 나가는 사람이 덜 돌아왔습니다. 3장의 시간대 결과와도 같은 얘기입니다. 하위권에 부천·송내·부평·주안 같은 경기·인천 구간 역이 여럿 있는 건 다른 교통수단으로 옮겨 갔을 가능성이 있지만, 이 자료로는 확인할 수 없습니다.</p>
+</section>
+
+<section>
+  <h2>7. 요금 인상과 기후동행카드</h2>
+  <p>사건 날짜 앞 8주와 뒤 8주의 평일 하루 평균을 비교하고, 1년 전 같은 구간의 앞뒤 비율로 한 번 더 나눠 계절 효과를 뺐습니다. 아무 일 없던 날짜 6개(가짜 기준일)에도 같은 계산을 해서 원래 흔들림이 어느 정도인지 같이 봤습니다.</p>
+  <p>처음엔 모델 잔차로 단절 시계열을 돌렸는데, 가짜 기준일에서도 똑같이 +2.6%가 나와서 버렸습니다. 학습 구간 끝에서 모델이 과적합된 게 효과처럼 보였던 겁니다.</p>
+  <figure><img src="../figures/fig10_fare.png" alt="요금 인상 두 번, 기후동행카드, 가짜 기준일 여섯 개의 앞뒤 8주 변화 막대"><figcaption><b>세 사건 모두 가짜 기준일 범위(−0.8~+1.1%) 안이거나 그 경계입니다.</b> 150원 인상으로 평일 승객이 눈에 띄게 줄었다는 흔적은 없습니다. 기후동행카드는 이미 타던 사람이 정기권으로 갈아탄 게 대부분이라 총량으로는 안 잡히는 게 자연스럽습니다.</figcaption></figure>
+</section>
+
+<section>
+  <h2>8. 써먹는다면, 그리고 다음에 해 볼 것</h2>
+  <ul>
+    <li>인력·열차 배치처럼 일주일 단위로 정하는 일에는 '지난주 같은 요일' 대신 이런 모델을 쓰는 게 확실히 낫습니다. 특히 공휴일이 낀 주는 규칙 하나 더 붙이는 것만으로도 오차가 크게 줄어듭니다.</li>
+    <li>승객을 되찾는다면 출근 시간대보다 저녁·심야와 주말 쪽입니다. 그리고 주말은 날씨에 훨씬 민감하니, 비 예보가 있는 주말엔 배차를 줄이는 여지가 있습니다.</li>
+    <li>다음엔 시간대 단위 예측(역 × 시간)과, 날씨 관측값 대신 기상청 단기예보를 넣은 버전을 해 보고 싶습니다.</li>
+  </ul>
+  <p class="note">한계: 교통카드 기준 자료라 1회권 일부가 빠질 수 있고, 65세 이상 무임승차도 섞여 있습니다. 회복률은 "2019년 수요가 그대로였다면"이라는 가정 위 숫자라, 주변 개발·새 노선 같은 변화가 있는 역은 참고만 해야 합니다. 요금 효과는 총량 비교라 정기권 전환이나 버스와의 대체는 못 봅니다.</p>
+</section>
+
+<div class="foot">자료: 서울 열린데이터광장 OA-12914 지하철 호선별 역별 승하차 인원, OA-12252 시간대별 승하차 인원, OA-21232 역사마스터, 기상청 지상(ASOS) 시간자료(공공데이터포털 15057210). 코드와 노트북: scripts/, subway_forecast.ipynb</div>
+</div>
+</body>
+</html>
