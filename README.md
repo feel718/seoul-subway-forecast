@@ -48,7 +48,6 @@ scripts/
   build_dataset.py     panel / calendar / hourly / stations parquet
   features.py          7일 앞 예측용 특징
   build_notebook.py    노트북 생성
-  make_pdf.py          page/index.html → PDF
 subway_forecast.ipynb  분석 노트북 (subway_forecast.html은 그대로 볼 수 있는 버전)
 figures/               그림 10장
 portfolio_data/        수치 요약(stats.json)
@@ -65,7 +64,6 @@ python scripts/load_raw.py
 python scripts/build_dataset.py
 python scripts/build_notebook.py
 jupyter nbconvert --to notebook --execute --inplace --ExecutePreprocessor.timeout=-1 subway_forecast.ipynb
-python scripts/make_pdf.py
 ```
 노트북 전체 실행은 일반 노트북에서 20~25분 정도 걸렸습니다(대부분 LightGBM 학습).
 
